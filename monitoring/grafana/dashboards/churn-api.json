@@ -1,0 +1,15 @@
+{
+  "title": "AI381 Churn API - Lab 5",
+  "uid": "ai381-churn-lab5",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {"id": 1, "title": "Requests per second", "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}, "targets": [{"expr": "sum(rate(http_requests_total{path!=\"/metrics\"}[1m]))", "refId": "A"}]},
+    {"id": 2, "title": "p95 latency (seconds)", "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}, "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{path=\"/predict\"}[5m])))", "refId": "A"}]},
+    {"id": 3, "title": "Server error rate", "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}, "targets": [{"expr": "sum(rate(http_requests_total{status=~\"5..\",path!=\"/metrics\"}[5m])) / clamp_min(sum(rate(http_requests_total{path!=\"/metrics\"}[5m])), 0.001)", "refId": "A"}]},
+    {"id": 4, "title": "Prediction probability distribution", "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}, "targets": [{"expr": "sum by (le) (rate(churn_prediction_probability_bucket[5m]))", "refId": "A"}]}
+  ],
+  "time": {"from": "now-1h", "to": "now"},
+  "timezone": "browser"
+}

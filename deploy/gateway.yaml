@@ -1,0 +1,32 @@
+# Requires a Gateway API CRD and a Gateway controller (for example Envoy Gateway).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: churn-gateway
+  namespace: churn
+spec:
+  gatewayClassName: eg
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: churn-api
+  namespace: churn
+spec:
+  parentRefs:
+    - name: churn-gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: churn-api
+          port: 8000

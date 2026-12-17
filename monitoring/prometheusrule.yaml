@@ -1,0 +1,21 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: churn-api-slo
+  namespace: churn
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: churn-api-slo
+      rules:
+        - alert: ChurnApiHighServerErrorRate
+          expr: |
+            (sum(rate(http_requests_total{status=~"5..",path!="/metrics"}[5m])) /
+             clamp_min(sum(rate(http_requests_total{path!="/metrics"}[5m])), 0.001)) > 0.02
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: Churn API server error rate is above 2%
+            description: More than 2% of observed API requests returned 5xx responses for 2 minutes.
