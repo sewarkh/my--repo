@@ -13,7 +13,8 @@ on:
 
 permissions:
   contents: read
-  actions: read          # to restore the registry from the last successful run
+  actions: read 
+  packages: write
 
 env:
   MLFLOW_TRACKING_URI: sqlite:///mlflow.db
