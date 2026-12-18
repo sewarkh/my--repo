@@ -1,8 +1,9 @@
 """Create an Evidently drift report from the two supplied churn datasets.
 Run from the repository root after: pip install -r requirements-mlops.txt
 """
-from pathlib import Path
 import json
+from pathlib import Path
+
 import pandas as pd
 from evidently import Report
 from evidently.presets import DataDriftPreset
