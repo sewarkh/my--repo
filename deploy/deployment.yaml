@@ -25,7 +25,7 @@ spec:
       containers:
         - name: api
           # Replace OWNER/REPO with the lowercase GitHub owner/repository.
-          image: ghcr.io/OWNER/REPO:latest
+          image: ghcr.io/sewarkh/my--repo:latest
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

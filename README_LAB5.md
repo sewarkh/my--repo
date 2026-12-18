@@ -1,79 +1,70 @@
-# AI381 Lab 5 additions — Kubernetes and observability
+# AI381 Lab 5 — Kubernetes, GitOps and Observability
 
-This folder is a student working scaffold built on the supplied Lab 5 starter. It is not a
-claim that a cluster, GitHub Actions run, Argo CD sync, alert, load test, or drift analysis has
-already succeeded. Run each check and keep your own screenshots/video evidence.
+This repository extends the supplied AI381 starter. The Kubernetes resources are in `deploy/`,
+Argo CD configuration is in `argocd/`, and Prometheus/Grafana configuration is in `monitoring/`.
 
-## Before deploying
+## Important repository-specific settings
 
-1. Run the starter locally and its tests (commands in the original README).
-2. Build and publish the image with the existing GitHub Actions workflow. Make the GHCR package
-   readable by your cluster.
-3. Replace `OWNER/REPO` in `deploy/deployment.yaml` and `argocd/application.yaml`.
-4. Install Minikube, kubectl, Helm, and the Gateway API controller/CRDs. The Gateway resource
-   uses `gatewayClassName: eg`; install Envoy Gateway and confirm that class exists first.
-5. Enable `metrics-server` and confirm `kubectl top nodes` works.
+The Argo CD application and default image reference are configured for:
 
-## Local cluster
+- Git repository: `https://github.com/sewarkh/my--repo.git`
+- Container image: `ghcr.io/sewarkh/my--repo:latest`
+
+The CI workflows can build and publish an image to GHCR only when the repository's Actions
+workflow permissions allow write access to packages and the package is accessible to the repo.
+A successful build job does not prove that the image can run on Minikube; deploy and runtime
+checks must still be performed on the student's machine.
+
+## Local checks (Windows with WSL2 Ubuntu)
+
+From the repository root in WSL2:
 
 ```bash
-minikube start --driver=docker --cpus=4 --memory=6144
-minikube addons enable metrics-server
-kubectl top nodes
+python -m pip install -r requirements-dev.txt
+python -m src.train.train
+pytest -q
 ```
 
-Install Gateway API CRDs and Envoy Gateway using the current official installation instructions
-for the version you choose. Verify `kubectl get gatewayclass` shows `eg` before applying
-`deploy/gateway.yaml`.
+Build and run the API locally:
 
-## Deploy and inspect
+```bash
+docker build -t churn-api:lab5 .
+docker run --rm -p 8000:8000 churn-api:lab5
+```
+
+In another terminal, check `/health`, `/predict`, and `/metrics` at `http://localhost:8000`.
+
+## Kubernetes notes
+
+The `deploy/` manifests include a namespace, Deployment with resource requests/limits and health
+probes, a ClusterIP Service, an HPA and a Gateway API Gateway/HTTPRoute. The Gateway resource
+requires a Gateway API CRD and a compatible controller; it will not become routable merely by
+applying the YAML. For a local Minikube demonstration, use the Service with port-forwarding if
+no Gateway controller has been installed.
+
+Apply the core resources only after the image exists and is pullable:
 
 ```bash
 kubectl apply -f deploy/namespace.yaml
-kubectl apply -f deploy/deployment.yaml
-kubectl apply -f deploy/service.yaml
-kubectl apply -f deploy/hpa.yaml
-kubectl apply -f deploy/gateway.yaml
-kubectl get pods -n churn -w
-kubectl get svc,hpa,gateway,httproute -n churn
+kubectl apply -f deploy/deployment.yaml -f deploy/service.yaml -f deploy/hpa.yaml
+kubectl -n churn get pods,svc,hpa
 ```
 
-The Argo CD `Application` is a GitOps resource. Install Argo CD, replace the repository URL,
-then apply `argocd/application.yaml`. Do not apply the Application before replacing OWNER/REPO.
+Install a Gateway API controller before applying `deploy/gateway.yaml`. Install the
+kube-prometheus-stack using `monitoring/values.yaml`, then apply the ServiceMonitor and
+PrometheusRule resources. The dashboard JSON is in
+`monitoring/grafana/dashboards/churn-api.json`.
 
-## Monitoring
+## Drift report and cost estimate
 
-```bash
-helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-helm repo update
-helm install monitoring prometheus-community/kube-prometheus-stack \
-  -n monitoring --create-namespace -f monitoring/values.yaml
-kubectl apply -f monitoring/servicemonitor.yaml
-kubectl apply -f monitoring/prometheusrule.yaml
-```
+Install `requirements-mlops.txt`, then run `python scripts/drift_report.py`. The report compares
+the supplied datasets after a deliberate 35% shift to the current monthly charge feature; this
+is a controlled demonstration, not evidence of live production drift. `COST.md` documents the
+AKS estimate assumptions and must be completed with a region and SKUs from the Azure Pricing
+Calculator before quoting a numeric monthly total.
 
-Import `monitoring/grafana/dashboards/churn-api.json` into Grafana if the dashboard sidecar
-is not configured to load it automatically. The dashboard has the four required panels.
+## Evidence still to capture on the student's machine
 
-## Load test and drift
-
-Run the service locally or expose the Gateway, then set `BASE_URL` to its reachable URL:
-
-```bash
-BASE_URL=http://127.0.0.1:8000 k6 run loadtest/k6.js
-python -m pip install -r requirements-mlops.txt
-python scripts/drift_report.py
-```
-
-On Windows PowerShell, set the variable with `$env:BASE_URL='http://127.0.0.1:8000'` before
-running k6. Save the generated `reports/drift-report.html` as evidence after you inspect it.
-
-## Important validation notes
-
-- The API image needs the model artifacts created by the training workflow/build.
-- HPA needs metrics-server and working CPU requests.
-- Gateway API needs both its CRDs and a controller; the HTTPRoute alone is not enough.
-- Argo CD needs access to the repository and an image that the cluster can pull.
-- The AKS cost file is an estimate template; fill it with a dated Azure Pricing Calculator quote.
-- Test the bad rollout and rollback in a disposable environment; do not leave the bad image deployed.
-- This scaffold must be validated on your own Windows/WSL2 setup before submission.
+Minikube pod readiness, HPA behavior under load, Argo CD sync/rollback, Prometheus/Grafana
+screens, an actual Evidently HTML report, and the final video all require running the stack and
+capturing real output. They are not claimed as completed by this repository scaffold.
