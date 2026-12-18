@@ -6,9 +6,11 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/sewarkh/my--repo.git
+
+     repoURL: https://github.com/sewarkh/my--repo.git
+
     targetRevision: main
-    path: deploy
+  path: deploy
   destination:
     server: https://kubernetes.default.svc
     namespace: churn
